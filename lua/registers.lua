@@ -107,6 +107,7 @@ local registers = {}
 ---@field highlight_cursorline? boolean Whether to create key mappings for the register values inside the window. Default is `true`.
 ---@field border? window_border Border style of the window. Default is `"none"`.
 ---@field transparency? integer Transparency of the window, value can be between 0-100, 0 disables it. Default is `10`.
+---@field background_color? string Background color of the floating window (hex color string like "#1e1e2e" or a highlight group name). Default is `nil` (uses the default window highlight).
 
 ---`require("registers").setup({ symbols = {...} })`
 ---@class symbols_options
@@ -206,6 +207,8 @@ function registers.default_options()
             border = "none",
             -- Apply a tiny bit of transparency to the the window, letting some characters behind it bleed through
             transparency = 10,
+            -- Custom background color for the floating window, nil means use the default highlight
+            background_color = nil,
         },
         -- Highlight the sign registers as regular Neovim highlights
         sign_highlights = {
@@ -637,6 +640,12 @@ function registers._create_window()
     -- Make the window transparent
     if registers.options.window.transparency then
         vim.api.nvim_win_set_option(registers._window, "winblend", registers.options.window.transparency)
+    end
+
+    -- Apply custom background color to the floating window
+    if registers.options.window.background_color ~= nil then
+        registers._apply_background_color_hl(0)
+        vim.api.nvim_win_set_option(registers._window, "winhighlight", "Normal:RegistersNormal,NormalFloat:RegistersNormal")
     end
 
     -- Add the colors
@@ -1078,6 +1087,24 @@ function registers._cursor_moved()
 end
 
 ---@private
+---Set the RegistersNormal highlight group for the given namespace based on the configured background_color.
+---@param namespace integer The highlight namespace (0 for global).
+function registers._apply_background_color_hl(namespace)
+    local bg_color = registers.options.window.background_color
+    if bg_color == nil then
+        return
+    end
+    if vim.startswith(bg_color, "#") then
+        vim.api.nvim_set_hl(namespace, "RegistersNormal", { bg = bg_color })
+    else
+        local hl = vim.api.nvim_get_hl(0, { name = bg_color, link = false })
+        if hl.bg ~= nil then
+            vim.api.nvim_set_hl(namespace, "RegistersNormal", { bg = hl.bg })
+        end
+    end
+end
+
+---@private
 ---Register the highlights.
 function registers._define_highlights()
     -- Set the namespace for the highlights on the window, if we're running an older neovim version make it global
@@ -1086,6 +1113,11 @@ function registers._define_highlights()
     if vim.fn.has("nvim-0.8.0") == 1 then
         namespace = registers._namespace
         vim.api.nvim_win_set_hl_ns(registers._window, namespace)
+    end
+
+    -- Re-apply custom background color in the namespace so it persists after nvim_win_set_hl_ns
+    if registers.options.window.background_color ~= nil then
+        registers._apply_background_color_hl(namespace)
     end
 
     -- Define the matches and link them

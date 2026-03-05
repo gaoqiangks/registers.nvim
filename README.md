@@ -179,6 +179,8 @@ use {
             border = "none",
             -- Apply a tiny bit of transparency to the the window, letting some characters behind it bleed through
             transparency = 10,
+            -- Custom background color for the floating window (hex string like "#1e1e2e" or a highlight group name), nil uses the default
+            background_color = nil,
         },
         -- Highlight the sign registers as regular Neovim highlights
         sign_highlights = {
